@@ -289,6 +289,8 @@ ul{list-style:none;margin:0;padding:0}
   <div class="kpis" id="rk"></div>
   <section><h2>Categorias mês a mês</h2><div class="scroll"><table class="calc grid" id="rtab"></table></div></section>
   <div class="g2e" style="margin-top:30px"><section><h2>Comparado ao ano anterior</h2><ul class="bars" id="ryoy"></ul></section><section style="margin-top:0"><h2>Etiquetas no ano</h2><ul class="bars" id="rtags"></ul></section></div>
+  <section><h2>Backup dos seus dados</h2><p class="note">Guarde uma cópia de tudo (lançamentos, contas, cartões, metas e configurações) num arquivo. Use para trocar de navegador ou de aparelho, ou para restaurar se algo se perder.</p>
+    <div class="btns"><button id="bkout">Baixar backup</button><label class="l" style="min-width:16em">Restaurar de um backup<input type="file" id="bkin" accept=".json,application/json"></label></div></section>
   <section><h2>Para a declaração do Imposto de Renda</h2><table class="calc" id="rir"></table><p class="note">Números para conferência. Na declaração, use os informes de rendimentos do empregador e dos bancos. Saúde é dedutível sem limite (consultas, exames, plano; farmácia e academia não); educação tem limite de R$ 3.561,50 por pessoa.</p></section>
 </div>
 
@@ -829,10 +831,15 @@ function csvYear(){const y=cur.slice(0,4),q=s=>'"'+String(s??'').replace(/"/g,'"
 function htmlYear(){const y=cur.slice(0,4);const parts=['rk','rtab','ryoy','rtags','rir'].map(id=>$(id).outerHTML).join('');
   const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('');
   return`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório financeiro ${y}</title><style>${css} body{padding:24px} .grid{font-size:11px} .bars{max-width:640px}</style></head><body><h1>Relatório financeiro ${y}</h1><p class="note">Gerado em ${fdate(today())}</p>${parts}</body></html>`}
-async function saveFile(name,data){if(!downloads)return;try{await downloads.save({filename:name,data})}catch(e){if(e&&e.code!=='declined')toast('Não foi possível salvar o arquivo')}}
+async function saveFile(name,data){if(!downloads){if(window.claude)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.csv')?'text/csv':name.endsWith('.json')?'application/json':'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return}try{await downloads.save({filename:name,data})}catch(e){if(e&&e.code!=='declined')toast('Não foi possível salvar o arquivo')}}
 $('rcsv').onclick=()=>saveFile(`lancamentos-${cur.slice(0,4)}.csv`,'﻿'+csvYear());
 $('rhtml').onclick=()=>saveFile(`relatorio-financeiro-${cur.slice(0,4)}.html`,htmlYear());
 $('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText(csvYear());toast('CSV copiado: cole no Excel ou no Planilhas')}catch(e){toast('Não foi possível copiar')}};
+$('bkout').onclick=()=>saveFile(`financas-backup-${today()}.json`,JSON.stringify({app:'minhas-financas',v:1,at:today(),data:S}));
+$('bkin').onchange=async()=>{const f=$('bkin').files[0];if(!f)return;try{const o=JSON.parse(await f.text()),D=o&&o.data;if(!D||typeof D!=='object'||!D.tx)throw 0;const L=[];
+    for(const k of COLS)for(const[id,v]of Object.entries(D[k]||{}))if(v&&typeof v==='object')L.push([k,id,v]);for(const[c,v]of Object.entries(D.bud||{}))if(+v>0)L.push(['bud',c,{v:+v}]);
+    if(D.prof)L.push(['prof','profile',{...PROF0,...D.prof,ben:Array.isArray(D.prof.ben)?D.prof.ben:[]}]);putMany(L);toast(`Backup restaurado: ${Object.keys(D.tx).length} lançamentos`)}catch(e){toast('Arquivo de backup inválido')}$('bkin').value=''};
+if(!window.claude){$('rcsv').hidden=false;$('rhtml').hidden=false}
 $('rprint').onclick=()=>desk&&desk.window.print().catch(()=>toast('Clique na janela e tente de novo'));
 
 /* demo */
